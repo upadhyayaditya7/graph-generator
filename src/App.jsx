@@ -1,41 +1,37 @@
-import { useEffect, useRef } from 'react';
+import { useState } from "react";
+import { Mafs, Coordinates, Plot } from "mafs";
+import { evaluate } from "mathjs";
+import "mafs/core.css";
 
-function App() {
-  const canvasRef = useRef(null);
+export default function App() {
+  const [equation, setEquation] = useState("x^2");
 
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    const ctx = canvas.getContext('2d');
-    
-    // Set canvas background
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-    // Simple axes drawing logic
-    ctx.strokeStyle = '#000000';
-    ctx.lineWidth = 2;
-    
-    // Y-Axis
-    ctx.beginPath();
-    ctx.moveTo(250, 0);
-    ctx.lineTo(250, 500);
-    ctx.stroke();
-
-    // X-Axis
-    ctx.beginPath();
-    ctx.moveTo(0, 250);
-    ctx.lineTo(500, 250);
-    ctx.stroke();
-  }, []);
+  // This function safely tries to calculate the math
+  const safeEvaluate = (x) => {
+    try {
+      return evaluate(equation, { x });
+    } catch (e) {
+      return NaN; // Tells Mafs not to plot if the math is invalid
+    }
+  };
 
   return (
-    <canvas 
-      ref={canvasRef} 
-      width={500}  
-      height={500} 
-      style={{ border: '2px solid #333', display: 'block', margin: '20px auto' }} 
-    />
+    <div style={{ padding: "20px" }}>
+      <h1>Graph Generator</h1>
+      <input 
+        value={equation} 
+        onChange={(e) => setEquation(e.target.value)} 
+        placeholder="Enter function (e.g. sin(x))"
+        style={{ padding: "10px", width: "300px", fontSize: "16px" }}
+      />
+      
+      <div style={{ marginTop: "20px", height: "500px" }}>
+        <Mafs viewBox={{ x: [-5, 5], y: [-5, 5] }}>
+          <Coordinates.Cartesian />
+          {/* We now use the safe function here */}
+          <Plot.OfX y={safeEvaluate} />
+        </Mafs>
+      </div>
+    </div>
   );
 }
-
-export default App;
