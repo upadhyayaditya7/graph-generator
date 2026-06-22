@@ -4,20 +4,43 @@ import { evaluate } from "mathjs";
 import "mafs/core.css";
 
 export default function App() {
-  const [equation, setEquation] = useState("x^2");
-  const [view, setView] = useState({ x: [-5, 5], y: [-5, 5] });
+  const [equation, setEquation] = useState("x^3");
+  const [view, setView] = useState({ x: [-10, 10], y: [-10, 10] });
+
+  const width = Math.abs(view.x[1] - view.x[0]);
+  const exponent = Math.floor(Math.log10(width / 5));
+  const fraction = width / 5 / Math.pow(10, exponent);
+  const spacing = Math.max(0.000001, (fraction < 2 ? 1 : fraction < 5 ? 2 : 5) * Math.pow(10, exponent));
 
   const changeZoom = (factor) => {
     setView((prev) => {
-      // Calculate new range
-      const newX = [prev.x[0] * factor, prev.x[1] * factor];
-      const newY = [prev.y[0] * factor, prev.y[1] * factor];
-      
-      // Safety check: Don't allow zoom to break
-      if (Math.abs(newX[1] - newX[0]) < 1 || Math.abs(newX[1] - newX[0]) > 500) {
-        return prev;
-      }
-      return { x: newX, y: newY };
+      const newWidth = Math.max(0.01, (prev.x[1] - prev.x[0]) * factor);
+      const newHeight = Math.max(0.01, (prev.y[1] - prev.y[0]) * factor);
+      const centerX = (prev.x[0] + prev.x[1]) / 2;
+      const centerY = (prev.y[0] + prev.y[1]) / 2;
+      return {
+        x: [centerX - newWidth / 2, centerX + newWidth / 2],
+        y: [centerY - newHeight / 2, centerY + newHeight / 2],
+      };
+    });
+  };
+
+  const handleWheel = (e) => {
+    e.preventDefault();
+    const factor = e.deltaY > 0 ? 1.1 : 0.9;
+    const rect = e.currentTarget.getBoundingClientRect();
+    const mouseX = ((e.clientX - rect.left) / rect.width) * width + view.x[0];
+    const mouseY = (1 - (e.clientY - rect.top) / rect.height) * Math.abs(view.y[1] - view.y[0]) + view.y[0];
+
+    setView((prev) => {
+      const newWidth = Math.max(0.01, (prev.x[1] - prev.x[0]) * factor);
+      const newHeight = Math.max(0.01, (prev.y[1] - prev.y[0]) * factor);
+      const dx = (mouseX - prev.x[0]) * (1 - factor);
+      const dy = (mouseY - prev.y[0]) * (1 - factor);
+      return {
+        x: [prev.x[0] + dx, prev.x[0] + dx + newWidth],
+        y: [prev.y[0] + dy, prev.y[0] + dy + newHeight],
+      };
     });
   };
 
@@ -27,23 +50,36 @@ export default function App() {
       <input 
         value={equation} 
         onChange={(e) => setEquation(e.target.value)} 
-        placeholder="Enter function (e.g. sin(x))"
-        style={{ marginBottom: "20px", padding: "8px", width: "300px" }}
+        placeholder="Enter function (e.g. x^2)"
+        style={{ marginBottom: "20px", padding: "10px", width: "300px" }}
       />
       
-      <div style={{ position: "relative", height: "500px", border: "1px solid #ccc" }}>
-        <Mafs viewBox={view} onViewChange={setView}>
-          {/* This fixes the overlapping label issue */}
-          <Coordinates.Cartesian />
-          <Plot.OfX y={(x) => {
-            try { return evaluate(equation, { x }); } catch { return NaN; }
-          }} />
+      <div 
+        onWheel={handleWheel}
+        style={{ position: "relative", height: "500px", border: "1px solid #ccc", cursor: "crosshair" }}
+      >
+        <Mafs viewBox={view} onViewChange={setView} preserveAspectRatio={false}>
+          <Coordinates.Cartesian
+            xAxis={{ 
+              lines: spacing, 
+              labels: (n) => (Math.abs(n % spacing) < spacing * 0.1 ? n.toLocaleString(undefined, { maximumFractionDigits: 4 }) : null) 
+            }}
+            yAxis={{ 
+              lines: spacing, 
+              labels: (n) => (Math.abs(n % spacing) < spacing * 0.1 ? n.toLocaleString(undefined, { maximumFractionDigits: 4 }) : null) 
+            }}
+          />
+          <Plot.OfX 
+            y={(x) => { try { return evaluate(equation, { x }); } catch { return NaN; } }} 
+            weight={2}
+          />
         </Mafs>
 
+        {/* Buttons are back here */}
         <div style={{ position: "absolute", top: "10px", right: "10px", display: "flex", flexDirection: "column", gap: "5px" }}>
-          <button onClick={() => changeZoom(0.8)}>+</button>
-          <button onClick={() => changeZoom(1.2)}>-</button>
-          <button onClick={() => setView({ x: [-5, 5], y: [-5, 5] })}>Reset</button>
+          <button onClick={() => changeZoom(0.8)}>Zoom In</button>
+          <button onClick={() => changeZoom(1.2)}>Zoom Out</button>
+          <button onClick={() => setView({ x: [-10, 10], y: [-10, 10] })}>Reset</button>
         </div>
       </div>
     </div>
