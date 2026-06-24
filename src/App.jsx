@@ -6,11 +6,19 @@ import "mafs/core.css";
 export default function App() {
   const [equation, setEquation] = useState("x^3");
   const [view, setView] = useState({ x: [-10, 10], y: [-10, 10] });
+  const [history, setHistory] = useState([]); // New History State
 
   const width = Math.abs(view.x[1] - view.x[0]);
   const exponent = Math.floor(Math.log10(width / 5));
   const fraction = width / 5 / Math.pow(10, exponent);
   const spacing = Math.max(0.000001, (fraction < 2 ? 1 : fraction < 5 ? 2 : 5) * Math.pow(10, exponent));
+
+  // New Logic: Add to history on Enter key
+  const handleEquationSubmit = (e) => {
+    if (e.key === 'Enter' && equation && !history.includes(equation)) {
+      setHistory((prev) => [equation, ...prev].slice(0, 5));
+    }
+  };
 
   const changeZoom = (factor) => {
     setView((prev) => {
@@ -59,20 +67,32 @@ export default function App() {
       <input 
         value={equation} 
         onChange={(e) => setEquation(e.target.value)} 
-        placeholder="Enter function (e.g. x^2)"
-        style={{ marginBottom: "20px", padding: "10px", width: "300px" }}
+        onKeyDown={handleEquationSubmit}
+        placeholder="Enter function (e.g. x^2) and press Enter"
+        style={{ marginBottom: "10px", padding: "10px", width: "300px" }}
       />
+      
+      {/* New UI: History Buttons */}
+      <div style={{ marginBottom: "20px" }}>
+        {history.map((eq, i) => (
+          <button 
+            key={i} 
+            onClick={() => setEquation(eq)}
+            style={{ marginRight: "5px", fontSize: "12px", cursor: "pointer" }}
+          >
+            {eq}
+          </button>
+        ))}
+      </div>
       
       <div 
         onWheel={handleWheel}
         style={{ position: "relative", height: "500px", border: "1px solid #ccc", cursor: "crosshair" }}
       >
-        {/* FIX 1: Removed onViewChange to stop the loop that causes the White Screen */}
         <Mafs viewBox={view} preserveAspectRatio={false}>
           <Coordinates.Cartesian
             xAxis={{ 
               lines: spacing, 
-              /* FIX 2: Added a more robust label filter to stop number overlapping */
               labels: (n) => (Math.abs(n % spacing) < spacing * 0.4 ? n.toLocaleString(undefined, { maximumFractionDigits: 4 }) : null) 
             }}
             yAxis={{ 
