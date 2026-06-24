@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Mafs, Coordinates, Plot } from "mafs";
+import { Mafs, Coordinates, Plot } from "mafs"; 
 import { evaluate } from "mathjs";
 import "mafs/core.css";
 
@@ -35,6 +35,8 @@ export default function App() {
     setView((prev) => {
       const newWidth = Math.max(0.01, (prev.x[1] - prev.x[0]) * factor);
       const newHeight = Math.max(0.01, (prev.y[1] - prev.y[0]) * factor);
+      if (isNaN(newWidth) || isNaN(newHeight)) return prev;
+
       const dx = (mouseX - prev.x[0]) * (1 - factor);
       const dy = (mouseY - prev.y[0]) * (1 - factor);
       return {
@@ -42,6 +44,13 @@ export default function App() {
         y: [prev.y[0] + dy, prev.y[0] + dy + newHeight],
       };
     });
+  };
+
+  const safeEvaluate = (x) => {
+    try {
+      const val = evaluate(equation, { x });
+      return isFinite(val) ? val : NaN;
+    } catch { return NaN; }
   };
 
   return (
@@ -58,24 +67,22 @@ export default function App() {
         onWheel={handleWheel}
         style={{ position: "relative", height: "500px", border: "1px solid #ccc", cursor: "crosshair" }}
       >
-        <Mafs viewBox={view} onViewChange={setView} preserveAspectRatio={false}>
+        {/* FIX 1: Removed onViewChange to stop the loop that causes the White Screen */}
+        <Mafs viewBox={view} preserveAspectRatio={false}>
           <Coordinates.Cartesian
             xAxis={{ 
               lines: spacing, 
-              labels: (n) => (Math.abs(n % spacing) < spacing * 0.1 ? n.toLocaleString(undefined, { maximumFractionDigits: 4 }) : null) 
+              /* FIX 2: Added a more robust label filter to stop number overlapping */
+              labels: (n) => (Math.abs(n % spacing) < spacing * 0.4 ? n.toLocaleString(undefined, { maximumFractionDigits: 4 }) : null) 
             }}
             yAxis={{ 
               lines: spacing, 
-              labels: (n) => (Math.abs(n % spacing) < spacing * 0.1 ? n.toLocaleString(undefined, { maximumFractionDigits: 4 }) : null) 
+              labels: (n) => (Math.abs(n % spacing) < spacing * 0.4 ? n.toLocaleString(undefined, { maximumFractionDigits: 4 }) : null) 
             }}
           />
-          <Plot.OfX 
-            y={(x) => { try { return evaluate(equation, { x }); } catch { return NaN; } }} 
-            weight={2}
-          />
+          <Plot.OfX y={safeEvaluate} weight={2} />
         </Mafs>
 
-        {/* Buttons are back here */}
         <div style={{ position: "absolute", top: "10px", right: "10px", display: "flex", flexDirection: "column", gap: "5px" }}>
           <button onClick={() => changeZoom(0.8)}>Zoom In</button>
           <button onClick={() => changeZoom(1.2)}>Zoom Out</button>
