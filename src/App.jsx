@@ -1,85 +1,27 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Mafs, Coordinates, Plot } from "mafs";
-import { compile } from "mathjs/number";
 import "mafs/core.css";
 import "./App.css";
+import {
+  addToHistory,
+  compileEquation,
+  DEFAULT_VIEW,
+  MAX_SPAN,
+  MIN_SPAN,
+  niceSpacing,
+  sanitizeHistory,
+  visibleBounds,
+} from "./lib/graphMath.js";
 
-const DEFAULT_VIEW = { x: [-10, 10], y: [-10, 10] };
-const MIN_SPAN = 0.02;
-const MAX_SPAN = 2000;
-const MAX_HISTORY = 5;
 const HISTORY_KEY = "graph-generator:history";
-
-const normalize = (text) => text.replace(/\s+/g, "");
 
 function loadHistory() {
   try {
-    const raw = JSON.parse(localStorage.getItem(HISTORY_KEY));
-    if (Array.isArray(raw)) {
-      return raw.filter((item) => typeof item === "string").slice(0, MAX_HISTORY);
-    }
+    return sanitizeHistory(JSON.parse(localStorage.getItem(HISTORY_KEY)));
   } catch {
     // Ignore broken or blocked storage.
+    return [];
   }
-  return [];
-}
-
-// Pick a "nice" grid step (1, 2 or 5 times a power of 10) for the given span.
-function niceSpacing(span) {
-  const raw = span / 5;
-  const exponent = Math.floor(Math.log10(raw));
-  const fraction = raw / 10 ** exponent;
-  const nice = fraction < 2 ? 1 : fraction < 5 ? 2 : 5;
-  return nice * 10 ** exponent;
-}
-
-// Visible bounds when the aspect ratio is kept.
-function visibleBounds(view, aspect) {
-  const [x0, x1] = view.x;
-  const [y0, y1] = view.y;
-  const width = x1 - x0;
-  const height = y1 - y0;
-  if (width / height > aspect) {
-    const fitted = width / aspect;
-    const cy = (y0 + y1) / 2;
-    return { x: [x0, x1], y: [cy - fitted / 2, cy + fitted / 2] };
-  }
-  const fitted = height * aspect;
-  const cx = (x0 + x1) / 2;
-  return { x: [cx - fitted / 2, cx + fitted / 2], y: [y0, y1] };
-}
-
-function compileEquation(source) {
-  const trimmed = source.trim();
-  if (!trimmed) return { error: "Enter a function, for example x^2." };
-  let expr;
-  try {
-    expr = compile(trimmed);
-  } catch (err) {
-    return { error: `Cannot read the equation: ${err.message}` };
-  }
-
-  let test;
-  try {
-    test = expr.evaluate({ x: 0 });
-  } catch (err) {
-    return { error: `Cannot evaluate the equation: ${err.message}` };
-  }
-  const isComplex = test && typeof test === "object" && "re" in test && "im" in test;
-  if (typeof test !== "number" && !isComplex) {
-    return { error: "The equation must return a real number." };
-  }
-
-  return {
-    evaluate(x) {
-      try {
-        const value = expr.evaluate({ x });
-        return typeof value === "number" && Number.isFinite(value) ? value : NaN;
-      } catch {
-        return NaN;
-      }
-    },
-  };
 }
 
 export default function App() {
@@ -220,18 +162,13 @@ export default function App() {
     graphRef.current?.classList.remove("graph--dragging");
   };
 
-  const addToHistory = () => {
-    const trimmed = equation.trim();
-    if (!trimmed || compiled.error) return;
-    setHistory((prev) => {
-      const key = normalize(trimmed);
-      const rest = prev.filter((item) => normalize(item) !== key);
-      return [trimmed, ...rest].slice(0, MAX_HISTORY);
-    });
+  const rememberEquation = () => {
+    if (compiled.error || !equation.trim()) return;
+    setHistory((prev) => addToHistory(prev, equation));
   };
 
   const handleKeyDown = (event) => {
-    if (event.key === "Enter") addToHistory();
+    if (event.key === "Enter") rememberEquation();
   };
 
   const safeEvaluate = useCallback(
